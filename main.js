@@ -1,6 +1,7 @@
 import * as T from './three.module.min.js';
 import {makeStars,makeSun,makePad,makeEarth,makeMoon,makeGround,latlon,orient,tex,puffT,loader} from './scenery.js';
 import {makeShip,makeToys,makeFlag,EYE} from './ship.js';
+import {makeTour} from './tour.js';
 import * as A from './sound.js';
 const $=i=>document.getElementById(i),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),{clamp,lerp,smoothstep:sst}=T.MathUtils,D2=Math.PI/180;
 const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -12,6 +13,7 @@ const key=new T.DirectionalLight('#fff4e2',2.6),fill=new T.HemisphereLight('#bcd
 const sky=new T.Group();scene.add(sky);const stars=makeStars(),sunS=makeSun();sky.add(stars,sunS);
 const dn=tex('dust_n.jpg',false,true);
 const pad=makePad(sun),earth=makeEarth(sun),moon=makeMoon(sun,dn),ground=makeGround(SUN2,dn);scene.add(pad,earth,earth.atm,moon,ground);
+const tour=makeTour(sun,R);scene.add(tour.root);
 const ship=makeShip(),toys=makeToys(),flag=makeFlag();scene.add(ship,flag);ship.cab.add(toys);flag.visible=false;
 // Vorbeiziehender Staub im Flug, Staub bei der Landung
 const streak=(()=>{const n=260,p=new Float32Array(n*6);for(let i=0;i<n;i++){const a=Math.random()*6.283,r=6+Math.random()*50,z=-Math.random()*300;p.set([Math.cos(a)*r,Math.sin(a)*r,z,Math.cos(a)*r,Math.sin(a)*r,z-2.5],i*6)}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));
@@ -44,35 +46,39 @@ function readXR(dt){inp.mx=inp.my=inp.rx=inp.ry=0;inp.hold=false;
     [4,5].forEach(b=>{const p=!!g.buttons[b]?.pressed;if(p&&!o.b[b])b===5?skip():action(true);o.b[b]=p})}}
 function readFlat(){const k=ui.keys,ax=(a,b)=>(k[a]?1:0)-(k[b]?1:0);inp.mx=clamp(ui.mx+ax('KeyD','KeyA')+ax('ArrowRight','ArrowLeft'),-1,1);inp.my=clamp(ui.my+ax('KeyS','KeyW')+ax('ArrowDown','ArrowUp'),-1,1);inp.rx=0;inp.ry=ax('KeyF','KeyR');inp.hold=ui.hold||!!k.Space}
 // ---------- Ablauf ----------
-let P='pad',t=0,alt=0,vy=0,thr=0,shake=0,orb=0,auto=true,vh=V(),score='',jumpV=0,air=0,stepD=0,steps=0,tN=0,lastCount=99,flown=0,said={};
+let ti=0,P='pad',t=0,alt=0,vy=0,thr=0,shake=0,orb=0,auto=true,vh=V(),score='',jumpV=0,air=0,stepD=0,steps=0,tN=0,lastCount=99,flown=0,said={};
 const E0=latlon(28.5,-80.6),E1=latlon(50.5,9),qE=orient(E0,E1),arc=Math.acos(E0.dot(E1)),qM=orient(latlon(-18,-45),latlon(8,30)),XA=V(1,0,0),qx=new T.Quaternion();
 const once=(k,f)=>{if(!said[k]){said[k]=1;f()}};
 const bare=()=>isXR&&ctl.some(o=>o.src?.hand),press=()=>bare()?'Daumen und Zeigefinger zusammendrücken':isXR?'Trigger drücken':'Knopf drücken';
-function go(p){P=p;t=0;said={};shake=0;thr=0;
-  const st={pad:'A',count:'A',ascent:'A',space:'B',orbit:'B',cruise:'C',lunar:'M',land:'D',landed:'D',eva:'D'}[p];
-  pad.visible=st==='A';earth.visible=st!=='A'&&st!=='M';earth.atm.visible=earth.visible;moon.visible=st==='C'||st==='M';ground.visible=st==='D';
-  sun.copy(st==='D'?SUN2:SUN1);sunS.position.copy(sun).multiplyScalar(29000);sunS.visible=st!=='A';stars.visible=st!=='A';stars.material.uniforms.a.value=st==='D'?.35:st==='B'?0:1;
+function go(p){if(p==='warp'){if(P==='tour')ti++;else if(P==='orbit')ti=0}P=p;t=0;said={};shake=0;thr=0;
+  const st={pad:'A',count:'A',ascent:'A',space:'B',orbit:'B',warp:'W',tour:'T',cruise:'C',lunar:'M',land:'D',landed:'D',eva:'D'}[p];
+  pad.visible=st==='A';tour.sky.visible=st!=='A'&&!(st==='T'&&tour.S[ti].noStars);tour.sky.material.color.setScalar(st==='D'?.25:1);tour.tun.visible=st==='W';tour.iss.visible=p==='orbit';
+  earth.visible='BCD'.includes(st);earth.atm.visible=earth.visible;moon.visible=st==='C'||st==='M';ground.visible=st==='D';
+  sun.copy(st==='D'?SUN2:SUN1);tour.show(st==='T'?ti:-1);if(st==='W')tour.preload(ti);sunS.position.copy(sun).multiplyScalar(29000);sunS.visible=st!=='A'&&st!=='W'&&!(st==='T'&&(tour.S[ti].hot||tour.S[ti].noStars));stars.visible=st!=='A'&&st!=='W'&&!(st==='T'&&tour.S[ti].noStars);key.color.set(st==='T'&&tour.S[ti].hot?'#ffb070':'#fff4e2');stars.material.uniforms.a.value=st==='D'?.35:st==='B'?0:1;
   fill.intensity=st==='A'?1.1:st==='D'?.28:.45;key.intensity=st==='D'?3:2.6;
   ship.rocket.visible=st==='A'||p==='space';ship.rocket.position.set(0,0,0);ship.rocket.rotation.set(0,0,0);ship.lander.visible=!ship.rocket.visible;if(p!=='landed'&&p!=='eva')ship.position.set(0,0,0);
-  toys.visible=st==='C'||p==='orbit'||st==='M';streak.visible=st==='C';ground.mark.visible=true;
+  toys.visible=st==='C'||st==='T'||st==='W'||p==='orbit'||st==='M';streak.visible=st==='C'||st==='T';ground.mark.visible=true;
   if(st!=='D'||p==='land'){flag.visible=false;foot.count=0;fi=0;dust.forEach(d=>d.visible=false)}
   if(st==='A'){ship.position.y=40;pad.smoke.forEach(s=>s.visible=false)}
   if(p==='pad'){alt=0;yaw=pitch=0;rig.rotation.y=0;lastCount=99;A.music(0);A.breath(0);say('Willkommen an Bord',press()+' für den Countdown',1e9)}
   if(p==='count'){say('Alle Systeme bereit','Lehn dich zurück',6)}
   if(p==='space'){say('Wir sind über den Wolken','Schau nach unten und zum Horizont')}
-  if(p==='orbit'){alt=400;say('Triebwerk aus. Schwerelos.','Greif dir die Ente');A.music(1)}
-  if(p==='cruise'){say('Zündung! Kurs auf den Mond','384.400 km liegen vor uns');A.music(1)}
+  if(p==='orbit'){alt=400;ti=0;say('Triebwerk aus. Schwerelos.','Greif dir die Ente');A.music(1)}
+  if(p==='warp'){alt=0;A.music(1);A.whoosh();say(ti<tour.S.length?'Sprung: '+tour.S[ti].name:'Sprung: zurück zur Erde','',5,false)}
+  if(p==='tour'){A.music(1);const n=tour.S[ti].say[0];say(n[1],n[2],8)}
+  if(p==='cruise'){say('Wieder zu Hause. Kurs auf den Mond','384.400 km liegen vor uns');A.music(1)}
   if(p==='lunar'){say('Mondumlauf erreicht','Unter dir liegen die Krater');A.music(.7)}
   if(p==='land'){A.music(.25);ship.position.set(90,950,820);vy=-24;vh.set(0,0,-16);auto=true;say('Landeanflug',bare()?'Autopilot lenkt, Finger zusammendrücken bremst':isXR?'Linker Stick lenkt, Trigger bremst':'Stick lenkt, Knopf halten bremst',9)}
   if(p==='landed'){thr=0;A.music(.5);alt=0}
   if(p==='eva'){A.breath(1);A.music(.35);const s=ship.position;rig.rotation.y=0;yaw=pitch=0;let x=s.x+2.6,z=s.z+9;rig.position.set(x,ground.H(x,z)+1.65,z);air=0;jumpV=0;steps=0;say('Du stehst auf dem Mond',bare()?'Finger zusammendrücken: rechts springen, links Fahne':isXR?'Stick: gehen · Trigger: springen · Greiftaste: Fahne':'Stick: gehen · Knöpfe: springen und Fahne',12)}
-  $('act').textContent={pad:'Countdown starten',orbit:'Zum Mond',land:'Bremsen',landed:'Aussteigen',eva:'Springen'}[p]||'';$('act').hidden=!$('act').textContent;$('flag').hidden=p!=='eva';$('stick').style.visibility=p==='land'||p==='eva'?'visible':'hidden';$('skip').textContent=p==='eva'?'Neu starten':'Überspringen';placeShip();
+  $('act').textContent={pad:'Countdown starten',orbit:'Zur großen Reise',land:'Bremsen',landed:'Aussteigen',eva:'Springen'}[p]||'';$('act').hidden=!$('act').textContent;$('flag').hidden=p!=='eva';$('stick').style.visibility=p==='land'||p==='eva'?'visible':'hidden';$('skip').textContent=p==='eva'?'Neu starten':'Überspringen';placeShip();
 }
-const NEXT={pad:'count',count:'ascent',ascent:'space',space:'orbit',orbit:'cruise',cruise:'lunar',lunar:'land',land:'landed',landed:'eva',eva:'pad'};
+const NEXT={pad:'count',count:'ascent',ascent:'space',space:'orbit',cruise:'lunar',lunar:'land',land:'landed',landed:'eva',eva:'pad'};
+const next=()=>{if(P==='orbit')return'warp';if(P==='warp')return ti<tour.S.length?'tour':'cruise';if(P==='tour')return'warp';return NEXT[P]};
 let cut=null;function trans(p,col=0){if(cut)return;cut={p,k:0,col,done:false}}
-function skip(){if(!playing||cut)return;if(P==='land'){ship.position.set(0,0,0);settle(1);return}A.beep(500,.08);trans(NEXT[P])}
+function skip(){if(!playing||cut)return;if(P==='land'){ship.position.set(0,0,0);settle(1);return}A.beep(500,.08);trans(next(),P==='orbit'||P==='tour'?0xcfe2ff:0)}
 function action(btn){if(!playing||cut)return;
-  if(P==='pad'){A.beep(1200,.15);go('count')}else if(P==='orbit'&&t>4)trans('cruise',0xffffff);else if(P==='landed'&&t>3)trans('eva');else if(P==='eva'&&air<=0){jumpV=2.5;air=.001}}
+  if(P==='pad'){A.beep(1200,.15);go('count')}else if(P==='orbit'&&t>4)trans(next(),0xcfe2ff);else if(P==='landed'&&t>3)trans('eva');else if(P==='eva'&&air<=0){jumpV=2.5;air=.001}}
 function plant(){if(P!=='eva')return;const d=cam.getWorldDirection(V()).setY(0).normalize(),p=cam.getWorldPosition(V()).addScaledVector(d,1.9);p.y=ground.H(p.x,p.z)-.12;flag.position.copy(p);flag.rotation.y=Math.atan2(d.x,d.z)+Math.PI;flag.position.addScaledVector(V(Math.cos(flag.rotation.y),0,-Math.sin(flag.rotation.y)),-.4);flag.visible=true;A.thud(.35);pulse(.7,120);say('Deine Fahne steht!','',5)}
 function settle(v){const p=ship.position,off=Math.hypot(p.x,p.z);p.y=ground.H(p.x,p.z)+3.55;go2landed(v,off)}
 function go2landed(v,off){const p=ship.position.clone();go('landed');ship.position.copy(p);placeShip();A.thud(v>3?1:.5);pulse(1,250);shake=v>3?.02:.008;score=v>3?'Harte Landung, aber alles heil':off<13?'Perfekt im Zielkreis gelandet!':'Sanft gelandet, '+Math.round(off)+' m vom Ziel';say('Kontakt! Triebwerk aus.',score,5)}
@@ -80,7 +86,7 @@ function placeShip(){if(P!=='eva')rig.position.set(ship.position.x,ship.position
 const footM=new T.Matrix4(),footQ=new T.Quaternion();
 function footprint(x,z,a){const s=(fi%2?1:-1)*.13,px=x+Math.cos(a)*s,pz=z-Math.sin(a)*s;footQ.setFromAxisAngle(V(0,1,0),a);footM.compose(V(px,ground.H(px,pz)+.012,pz),footQ,V(1,1,1));foot.setMatrixAt(fi%FN,footM);fi++;foot.count=Math.min(fi,FN);foot.instanceMatrix.needsUpdate=true}
 function update(dt){
-  t+=dt;tN+=dt;if(isXR)readXR(dt);else readFlat();
+  t+=dt;tN+=dt;tour.tick(dt);if(isXR)readXR(dt);else readFlat();
   if(cut){cut.k+=dt/(cut.done?.9:.7);fadeM.color.set(cut.col);if(!cut.done&&cut.k>=1){go(cut.p);cut.done=true;cut.k=0}fadeM.opacity=cut.done?1-cut.k:cut.k;if(cut.done&&cut.k>=1)cut=null}else if(P!=='ascent')fadeM.opacity=0;
   const S=ship.position;let speed=0;
   if(P==='pad'||P==='count'){
@@ -92,10 +98,13 @@ function update(dt){
     stars.material.uniforms.a.value=sst(alt,40,220);earth.u.haze.value=.5*(1-sst(alt,14,150));
     if(t>18){once('s',()=>{say('Stufentrennung','Die Rakete fällt zurück');A.thud(.9);pulse(.9,200);ship.lander.visible=true});const q=t-18;ship.rocket.position.set(q*.35,-1.2-q*2-q*q*1.6,-q*.6);ship.rocket.rotation.z=q*.04;ship.rocket.visible=q<14}
     if(t>27)once('e',()=>say('Das ist die Erde','So sieht sie aus 400 km Höhe aus'));if(t>=36)go('orbit')}
-  else if(P==='orbit'){speed=7680;orb=.16+(arc-.16)*(1-Math.exp(-t/16));if(t>13&&t<22)once('d',()=>say('Voraus: Europa','Gleich fliegen wir über Deutschland'));if(t>24)once('g',()=>say('Bereit für den Mond?',press(),1e9));if(t>75&&!cut)trans('cruise',0xffffff)}
-  else if(P==='cruise'){const k=clamp(t/42,0,1),e=k*k*(3-2*k);thr=t<7?1-sst(t,5,7):0;shake=thr*.002;speed=10800*(1-e*.75);flown=e;
-    streak.material.uniforms.s.value+=dt*lerp(150,40,k);streak.material.uniforms.a.value=.5*(1-sst(t,34,42));
-    if(t>10)once('b',()=>say('Triebwerk aus','Rechts hinter uns wird die Erde kleiner'));if(t>24)once('m',()=>say('Der Mond kommt näher','Noch 60.000 km'));
+  else if(P==='orbit'){speed=7680;orb=.16+(arc-.16)*(1-Math.exp(-t/16));if(t>9)once('i',()=>say('Rechts: die Raumstation ISS','Sie ist so groß wie ein Fußballfeld'));if(t>23)once('d',()=>say('Unter uns: Europa','Wir fliegen auf Deutschland zu'));if(t>34)once('g',()=>say('Bereit für die große Reise?',press(),1e9));
+    const q=clamp((t-5)/26,0,1);tour.iss.position.set(75,-6,lerp(-700,260,q));tour.iss.rotation.set(.15,.5,.1);tour.iss.visible=q>0&&q<1;if(t>50&&!cut)trans(next(),0xcfe2ff)}
+  else if(P==='warp'){thr=.55*Math.min(1,t);shake=.0015;speed=0;tour.tun.material.uniforms.a.value=Math.min(1,t);if(t>5.5&&!cut)trans(next(),0xcfe2ff)}
+  else if(P==='tour'){const s=tour.S[ti];thr=0;speed=0;tour.update(ti,t,dt);for(const n of s.say)if(t>n[0])once('y'+n[0],()=>say(n[1],n[2],8));streak.material.uniforms.s.value+=dt*60;streak.material.uniforms.a.value=.22;if(t>=s.dur&&!cut)trans(next(),0xcfe2ff)}
+  else if(P==='cruise'){const k=clamp(t/36,0,1),e=k*k*(3-2*k);thr=t<7?1-sst(t,5,7):0;shake=thr*.002;speed=10800*(1-e*.75);flown=e;
+    streak.material.uniforms.s.value+=dt*lerp(150,40,k);streak.material.uniforms.a.value=.5*(1-sst(t,29,36));
+    if(t>10)once('b',()=>say('Triebwerk aus','Rechts hinter uns wird die Erde kleiner'));if(t>21)once('m',()=>say('Der Mond kommt näher','Noch 60.000 km'));
     const ea=Math.asin(1)*.62*Math.pow(1-e,2.2)+.028;earth.put(V(.78,-.3,-.5).normalize().multiplyScalar(22000),22000*Math.sin(ea));earth.quaternion.copy(qE).premultiply(qx.setFromAxisAngle(XA,1.2+t*.004));
     const ma=.012+.62*Math.pow(e,2.6);moon.position.copy(V(-.12,.1,-1).normalize().multiplyScalar(24000));moon.scale.setScalar(24000*Math.sin(ma));moon.rotation.set(0,-1.35+t*.002,0);moon.material.uniforms.near.value=0;if(k>=1)trans('lunar')}
   else if(P==='lunar'){const k=clamp(t/24,0,1);alt=lerp(190,70,k);speed=1680;moon.scale.setScalar(1737);moon.position.set(0,-1737-alt,0);moon.quaternion.copy(qM).premultiply(qx.setFromAxisAngle(XA,t*.022));moon.material.uniforms.near.value=.3;thr=t>18?.4*sst(t,18,20):0;shake=thr*.0015;if(t>12)once('q',()=>say('Wir bremsen ab','Gleich übernimmst du die Landung'));if(k>=1)trans('land')}
@@ -110,13 +119,13 @@ function update(dt){
   else if(P==='landed'){dustUp(Math.max(0,1-t/3),S.y-3.4);shake*=Math.exp(-dt*3);if(t>5)once('o',()=>say('Willkommen auf dem Mond',press()+' zum Aussteigen',1e9))}
   else if(P==='eva')walk(dt);
   // Erde je nach Abschnitt
-  if(P==='space'||P==='orbit'){earth.put(V(0,-6371-alt,0),6371);earth.quaternion.copy(qE).premultiply(qx.setFromAxisAngle(XA,orb));if(P==='orbit'){earth.u.haze.value=0;stars.material.uniforms.a.value=1}earth.atm.material.uniforms.k.value=1}
+  if(P==='space'||P==='orbit'){earth.put(V(0,-6371-alt,0),6371);earth.quaternion.copy(qE).premultiply(qx.setFromAxisAngle(XA,orb));if(P==='orbit'){earth.u.haze.value=0;stars.material.uniforms.a.value=1}tour.sky.material.color.setScalar(stars.material.uniforms.a.value);earth.atm.material.uniforms.k.value=1}
   if(ground.visible){earth.put(V(.36,.42,-.8).normalize().multiplyScalar(24000).add(V(S.x,0,S.z)),24000*Math.sin(.062));earth.u.haze.value=0;earth.quaternion.setFromEuler(new T.Euler(.3,-1.9+tN*.004,.2));ground.u.ship.value.set(S.x,S.y-1,S.z+.3);ground.u.fire.value=P==='land'?thr:0;ground.lamp.color.setHSL(.09,1,.35+.35*Math.abs(Math.sin(tN*2.2)))}
   if(P==='cruise')earth.u.haze.value=0;earth.u.drift.value=tN*.00008;
   ship.cab.position.set((Math.random()-.5)*shake,(Math.random()-.5)*shake,0);
   for(const f of[ship.f1,ship.f2]){f.material.uniforms.k.value=thr*(f===ship.f1&&P==='space'&&t>17?0:1);f.material.uniforms.t.value=tN;f.scale.set(1,.5+thr*.6+Math.random()*.1,1)}
   A.engine(P==='eva'?0:thr);if(thr>.3&&isXR&&Math.random()<dt*12)pulse(thr*.35,60);
-  placeShip();const hp=rig.position;key.position.copy(hp).addScaledVector(sun,50);key.target.position.copy(hp);sky.position.copy(hp);earth.atm.position.copy(hp);streak.position.copy(hp);
+  placeShip();const hp=rig.position;key.position.copy(hp).addScaledVector(sun,50);key.target.position.copy(hp);sky.position.copy(hp);tour.sky.position.copy(hp);earth.atm.position.copy(hp);streak.position.copy(hp);
   toyStep(dt);hands();caption(dt);dash(speed);
 }
 function smoke(q){for(const s of pad.smoke){const u=s.userData,k=Math.max(0,q-u.r*1.6);s.visible=k>0&&k<22;if(!s.visible)continue;const d=(6+75*u.d*(1-Math.exp(-k*.35)));s.position.set(Math.cos(u.a)*d,4+k*1.6*u.r+u.r*8,Math.sin(u.a)*d);s.scale.setScalar(14+k*4.5);s.material.opacity=Math.min(1,k*1.5)*Math.max(0,1-k/22)*.8}}
@@ -140,12 +149,12 @@ function hands(){for(const o of ctl){const h=isXR&&o.src?.hand&&o.h.joints;o.hm.
 const cw=V(),cd=V();let cy=0;
 function caption(dt){capT+=dt;const want=playing&&capT<capHold?1:0;capA+=clamp(want-capA,-dt*2,dt*4);cap.material.opacity=capA;cap.visible=capA>.01;
   cam.getWorldPosition(cw);if(P==='eva'){cam.getWorldDirection(cd);const a=Math.atan2(-cd.x,-cd.z);let d=a-cy;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)>.45)cy+=d*(1-Math.exp(-dt*3))}else cy=rig.rotation.y;
-  const n=!isXR&&cam.aspect<1?.72:1;cap.scale.setScalar(n);cap.position.set(cw.x-Math.sin(cy)*1.6,(P==='eva'?cw.y:rig.position.y)-(P==='eva'?.42:.2),cw.z-Math.cos(cy)*1.6);cap.rotation.set(-.12,cy,0,'YXZ')}
-const dx=ship.cv.getContext('2d');let dT=0;const NAME={pad:'Startplatz',count:'Countdown',ascent:'Aufstieg',space:'Aufstieg',orbit:'Erdumlauf',cruise:'Flug zum Mond',lunar:'Mondumlauf',land:'Landung',landed:'Gelandet',eva:'Ausstieg'},ORD=['pad','ascent','orbit','cruise','lunar','land'];
+  const n=!isXR&&cam.aspect<1?.72:1;cap.scale.setScalar(n);cap.position.set(cw.x-Math.sin(cy)*1.6,(P==='eva'?cw.y:rig.position.y)-(P==='eva'?.42:P==='tour'?.42:.2),cw.z-Math.cos(cy)*1.6);cap.rotation.set(-.12,cy,0,'YXZ')}
+const dx=ship.cv.getContext('2d');let dT=0;const NAME={pad:'Startplatz',count:'Countdown',ascent:'Aufstieg',space:'Aufstieg',orbit:'Erdumlauf',warp:'Sprung',cruise:'Flug zum Mond',lunar:'Mondumlauf',land:'Landung',landed:'Gelandet',eva:'Ausstieg'};
 function dash(v){if(performance.now()-dT<160||P==='eva')return;dT=performance.now();const g=dx,n=(x,d=0)=>x.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});g.fillStyle='#08131d';g.fillRect(0,0,1024,340);g.textAlign='left';const T1=(s,x,y,z,c='#dff0fb',w=600)=>{g.font=w+' '+z+'px "Segoe UI",Roboto,sans-serif';g.fillStyle=c;g.fillText(s,x,y)};
-  T1(NAME[P],40,66,44,'#ffb14a',700);const km=P==='space'||P==='orbit'||P==='lunar';T1(P==='cruise'?'Bis zum Mond':'Höhe',40,124,26,'#86a7bd');T1(P==='cruise'?n(384400*(1-flown))+' km':n(Math.max(0,alt))+(km?' km':' m'),40,182,58);T1('Tempo',40,234,26,'#86a7bd');T1(n(v)+(km||P==='cruise'?(P==='lunar'?' m/s':P==='cruise'?' m/s':' m/s'):' km/h'),40,292,58);
+  const W=P==='warp'||P==='tour',ts=W&&tour.S[ti];T1(P==='tour'?ts.name:NAME[P],40,66,44,'#ffb14a',700);const km=P==='space'||P==='orbit'||P==='lunar';T1(W?'Von der Erde':P==='cruise'?'Bis zum Mond':'Höhe',40,124,26,'#86a7bd');T1(W?(ts?ts.km:'384.400 km'):P==='cruise'?n(384400*(1-flown))+' km':n(Math.max(0,alt))+(km?' km':' m'),40,182,W?44:58);T1('Tempo',40,234,26,'#86a7bd');T1(W?(P==='warp'?'Sprungantrieb':'Vorbeiflug'):n(v)+(km||P==='cruise'?(P==='lunar'?' m/s':P==='cruise'?' m/s':' m/s'):' km/h'),40,292,W?44:58);
   if(P==='land'){g.save();g.translate(520,176);g.strokeStyle='#2c556f';g.lineWidth=2;for(const r of[45,90,135]){g.beginPath();g.arc(0,0,r,0,7);g.stroke()}g.beginPath();g.moveTo(-140,0);g.lineTo(140,0);g.moveTo(0,-140);g.lineTo(0,140);g.stroke();const s=ship.position,r=Math.hypot(s.x,s.z),k=r?Math.min(130,Math.sqrt(r)*7)/r:0;g.strokeStyle='#ffb14a';g.lineWidth=6;g.beginPath();g.arc(-s.x*k,-s.z*k,14,0,7);g.stroke();g.fillStyle='#dff0fb';g.beginPath();g.arc(0,0,7,0,7);g.fill();g.restore();T1('Ziel '+n(r)+' m',710,66,34,'#ffb14a');T1('Sinken '+n(-vy,1)+' m/s',710,116,34,-vy>3&&alt<20?'#ff7468':'#dff0fb')}
-  else{const i=Math.max(0,ORD.indexOf({count:'pad',space:'ascent',landed:'land'}[P]||P)),X=j=>400+j*46;g.strokeStyle='#2c556f';g.lineWidth=5;g.beginPath();g.moveTo(X(0),170);g.lineTo(X(5),170);g.stroke();for(let j=0;j<6;j++){g.fillStyle=j<=i?'#ffb14a':'#2c556f';g.beginPath();g.arc(X(j),170,j===i?15:9,0,7);g.fill()}T1('Erde',X(0)-24,226,26,'#86a7bd');T1('Mond',X(5)-34,226,26,'#86a7bd');T1('Kabine 21 °C',710,66,34);T1('Sauerstoff 98 %',710,116,34)}
+  else{const M=tour.S.length+4,i=W?3+Math.min(ti,M-5):{pad:0,count:0,ascent:1,space:1,orbit:2}[P]??M-1,X=j=>410+j*254/(M-1);g.strokeStyle='#2c556f';g.lineWidth=5;g.beginPath();g.moveTo(X(0),170);g.lineTo(X(M-1),170);g.stroke();for(let j=0;j<M;j++){g.fillStyle=j<=i?'#ffb14a':'#2c556f';g.beginPath();g.arc(X(j),170,j===i?13:5,0,7);g.fill()}T1('Erde',X(0)-24,226,26,'#86a7bd');T1('Mond',X(M-1)-40,226,26,'#86a7bd');T1('Kabine 21 °C',710,66,34);T1('Sauerstoff 98 %',710,116,34)}
   T1('Schub',710,188,26,'#86a7bd');g.fillStyle='#17303f';g.fillRect(710,204,270,28);g.fillStyle='#ffb14a';g.fillRect(710,204,270*clamp(thr,0,1),28);T1(P==='land'?(auto?'Autopilot aktiv':'Handsteuerung'):'Systeme normal',710,288,32,'#6fdc9c');ship.ct.needsUpdate=true}
 // ---------- Rahmen ----------
 function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix();stars.material.uniforms.px.value=Math.min(devicePixelRatio,2)*.85}addEventListener('resize',()=>isXR||size());size();
@@ -162,4 +171,4 @@ go('pad');cap.visible=false;
 const ready=async()=>{$('flat').disabled=false;let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch{}$('vr').textContent=ok?'In VR starten':'VR nicht verfügbar';$('vr').disabled=!ok;
   $('hint').textContent=ok?'Am besten im Sitzen. Controller oder bloße Hände, beides geht.':'Hier siehst du die Vorschau. Für VR öffnest du die Seite im Browser deiner Quest.';window.__ready=true};
 let once1=false;T.DefaultLoadingManager.onLoad=()=>{if(!once1){once1=true;ready()}};T.DefaultLoadingManager.onError=u=>{$('hint').textContent='Datei fehlt: '+u};
-window.__m={go(p){playing=true;$('start').hidden=true;$('play').hidden=false;cut=null;go(p)},run(s){for(let i=0;i<s*30;i++)update(1/30)},look(y,p){yaw=y;pitch=p},frame,ship,ground,rig,plant,inp:ui,info:()=>({P,t,alt,vy,score,auto,calls:R.info.render.calls,tris:R.info.render.triangles})};
+window.__m={tour,go(p,i=0){ti=i;playing=true;$('start').hidden=true;$('play').hidden=false;cut=null;go(p)},run(s){for(let i=0;i<s*30;i++)update(1/30)},look(y,p){yaw=y;pitch=p},frame,ship,ground,rig,plant,inp:ui,info:()=>({P,t,alt,vy,score,auto,calls:R.info.render.calls,tris:R.info.render.triangles})};

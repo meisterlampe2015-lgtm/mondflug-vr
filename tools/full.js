@@ -1,0 +1,4 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:200,height:150}});p.on('pageerror',e=>console.log('PE',e.message));p.on('console',m=>m.type()==='error'&&console.log('ERR',m.text().slice(0,300)));
+await p.goto('http://localhost:8123/');await p.waitForFunction('window.__ready');
+console.log(await p.evaluate(()=>{const m=__m;m.frame.hold=true;m.go('pad');m.go('count');let o=[],s=0,l='';for(;s<1200;s+=.5){m.run(.5);const i=m.info(),d=document.getElementById('act').textContent;const k=i.P;if(k!==l||i.t<.6&&k!=='count'){o.push(k+' '+Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'));l=k}if(k==='landed')break}return o.join('\n')}));await b.close()})();
