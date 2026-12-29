@@ -1,0 +1,3 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1500,height:900}});p.on('console',m=>['error','warning'].includes(m.type())&&console.log(m.text().slice(0,500)));p.on('pageerror',e=>console.log('PE',e.message));
+for(const a of process.argv.slice(2)){const[n,q]=a.split('=>');await p.goto('http://localhost:8124/sheet.html?'+q);await p.waitForFunction('window.__ready',{timeout:60000});await p.screenshot({path:`/tmp/m_${n}.png`})}await b.close()})();

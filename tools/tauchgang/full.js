@@ -1,0 +1,7 @@
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:200,height:150}});p.on('pageerror',e=>console.log('PE',e.message));p.on('console',m=>m.type()==='error'&&console.log('ERR',m.text().slice(0,300)));
+await p.goto('http://localhost:8124/');await p.waitForFunction('window.__ready',{timeout:180000});
+console.log(await p.evaluate(()=>{const m=__m;m.frame.hold=true;m.go('under');let o=[],s=0,l='',minF=99;for(;s<1500;s+=.5){m.run(.5,.05);const i=m.info(),k=i.P+(i.P==='dive'||i.P==='sink'?' '+i.st:'');if(k!==l){o.push(Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')+' '+k+' '+i.pos);l=k}if(i.P==='free'&&s%20<.5)o.push('   '+i.pos+' '+i.auto);if(i.P==='landed')break}o.push(m.info().score);
+// Roboter: hinein ins Treppenhaus und gegen die Wand
+m.go('rov',7);m.put(0,27,-88.5);m.look(0,-1.5);m.inp.my=-1;m.run(6,.05);o.push('rov unten '+m.info().pos);m.look(0,0);m.run(6,.05);o.push('rov Wand '+m.info().pos);m.look(0,1.5);m.run(8,.05);o.push('rov hoch '+m.info().pos);m.put(-30,8,-40);m.look(-1.57,0);m.run(14,.05);o.push('rov Rumpf '+m.info().pos);m.inp.my=0;
+m.go('free',7);m.put(-30,8,-40);m.inp.mx=1;m.run(14,.05);o.push('sub Rumpf '+m.info().pos+m.info().P);return o.join('\n')}));await b.close()})();
