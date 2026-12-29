@@ -23,5 +23,11 @@ button.b{background:#ffffff26;color:#fff}button:focus-visible{outline:3px solid 
 <div class="row"><button id="vr" disabled>Lädt …</button><button id="flat" class="b" disabled>Ohne Brille ansehen</button></div>
 <p id="hint"></p></div>
 <div id="play" hidden><div id="stick" style="visibility:hidden" aria-label="Steuerknüppel"><div id="knob"></div></div><button id="skip" class="b">Überspringen</button><div class="row"><button id="act">Abtauchen</button></div></div>
+<script>
+window.__fail=function(m){var h=document.getElementById('hint'),v=document.getElementById('vr');document.getElementById('start').hidden=false;h.textContent=m+' ';var a=document.createElement('a');a.href=location.pathname+'?neu='+Date.now();a.textContent='Neu laden';a.style.color='#ffd04a';h.appendChild(a);if(!window.__ready)v.textContent='Laden gescheitert'};
+addEventListener('error',function(e){if(!window.__ready)__fail(e.message?'Fehler: '+e.message:'Eine Datei konnte nicht geladen werden. Prüfe deine Internetverbindung.')},true);
+addEventListener('unhandledrejection',function(e){if(!window.__ready)__fail('Fehler: '+(e.reason&&e.reason.message||e.reason))});
+setTimeout(function(){if(!window.__ready&&!document.getElementById('hint').textContent)document.getElementById('hint').textContent='Das Laden dauert länger als sonst. Bitte noch kurz warten.'},25000);
+</script>
 <script type="module" src="./main.js"></script>
 </body></html>

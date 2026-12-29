@@ -7,11 +7,11 @@ console.log('Knopf:',await p.textContent('#vr'));if(mode==='hand')await p.evalua
 await p.click('#vr');await p.waitForTimeout(2500);
 const I=()=>p.evaluate(()=>JSON.stringify({...__m.info(),rig:__m.rig.position.toArray().map(v=>+v.toFixed(2)),}));
 const press=async id=>{await p.evaluate(([m,id])=>{if(m==='hand')__x.hands.right.updatePinchValue(1);else __x.controllers.right.updateButtonValue(id,1)},[mode,id]);await p.waitForTimeout(700);await p.evaluate(([m,id])=>{if(m==='hand')__x.hands.right.updatePinchValue(0);else __x.controllers.right.updateButtonValue(id,0)},[mode,id]);await p.waitForTimeout(700)};
-console.log('start',await I());await p.screenshot({path:`/tmp/x_${mode}1.png`});await press('trigger');console.log('nach Trigger',await I());
+await p.evaluate(()=>window.__n0=__m.progs?.());console.log('start',await I());await p.screenshot({path:`/tmp/x_${mode}1.png`});await press('trigger');console.log('nach Trigger',await I());
 if(mode!=='hand'){await press('b-button');await p.waitForTimeout(2500);console.log('nach B',await I())}else await p.evaluate(()=>__m.go('dive',0));
 await p.evaluate(()=>__m.run(25));await p.waitForTimeout(1500);console.log('Riff',await I());await p.screenshot({path:`/tmp/x_${mode}2.png`});
 await p.evaluate(()=>{__m.go('dive',7);__m.run(1);__m.go('free',7);__m.run(5)});const a0=await I();
 if(mode!=='hand'){await p.evaluate(()=>__x.controllers.left.updateAxes('thumbstick',0,-1));await p.waitForTimeout(5000);await p.evaluate(()=>__x.controllers.left.updateAxes('thumbstick',0,0));console.log('Stick',a0,await I())}
 await press('trigger');console.log('Landen',await I());await p.evaluate(()=>__m.run(90));console.log('unten',await I());await press('trigger');await p.waitForTimeout(3500);console.log('Roboter',await I());
 if(mode!=='hand')await p.evaluate(()=>__x.controllers.left.updateAxes('thumbstick',0,-1));else await p.evaluate(()=>__x.hands.right.updatePinchValue(1));await p.waitForTimeout(6000);console.log('faehrt',await I());await p.screenshot({path:`/tmp/x_${mode}3.png`});
-await p.evaluate(()=>__x.activeSession?.end?.());await p.waitForTimeout(500);console.log('Ende',await p.isVisible('#start'));await b.close()})();
+await p.evaluate(()=>__x.activeSession?.end?.());await p.waitForTimeout(500);console.log('Programme vor/nach',await p.evaluate(()=>[window.__n0,__m.progs()]+''));console.log('Ende',await p.isVisible('#start'));await b.close()})();
